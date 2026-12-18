@@ -1,0 +1,95 @@
+name: Local startup smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Start a fresh checkout and check the storefront
+        shell: python
+        run: |
+          import json, os, pathlib, socket, subprocess, sys, time, urllib.request
+
+          def request(url, body=None):
+              data = json.dumps(body).encode() if body else None
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=5) as response:
+                  return json.load(response)
+
+          with open("startup-test.log", "w", encoding="utf-8") as log:
+              process = subprocess.Popen([sys.executable, "scripts/dev.py"], stdout=log, stderr=subprocess.STDOUT)
+              try:
+                  deadline = time.monotonic() + 900
+                  while time.monotonic() < deadline:
+                      if process.poll() is not None:
+                          raise RuntimeError(f"Launcher exited with code {process.returncode}")
+                      try:
+                          health = request("http://127.0.0.1:8080/actuator/health")
+                          with urllib.request.urlopen("http://127.0.0.1:5173", timeout=5) as response:
+                              assert response.status == 200
+                          if health["status"] == "UP":
+                              break
+                      except (OSError, ValueError):
+                          pass
+                      time.sleep(2)
+                  else:
+                      raise RuntimeError("Startup did not become ready")
+
+                  config = request("http://127.0.0.1:5173/api/config")
+                  assert config == {"database": "per-service", "auth": "local"}
+                  products = request("http://127.0.0.1:5173/api/products")
+                  assert products["products"], "Local catalog is empty"
+                  with socket.create_connection(("127.0.0.1", 9092), timeout=5):
+                      pass
+                  credentials = dict(line.split(": ", 1) for line in pathlib.Path("data/admin-credentials.txt").read_text().splitlines())
+                  login = request("http://127.0.0.1:5173/api/auth/login",
+                                  {"email": credentials["Email"], "password": credentials["Password"]})
+                  assert login["user"]["role"] == "admin"
+                  print(f"PASS: {len(products['products'])} products, local gateway, Kafka, frontend and administrator login")
+              finally:
+                  if os.name == "nt":
+                      subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/stop.ps1"], check=False)
+                      subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/stop-kafka.ps1"], check=False)
+                  else:
+                      import signal
+                      process.send_signal(signal.SIGINT)
+                  try:
+                      process.wait(timeout=30)
+                  except subprocess.TimeoutExpired:
+                      process.terminate()
+      - name: Show startup diagnostics
+        if: failure()
+        shell: python
+        run: |
+          from pathlib import Path
+          for path in [Path("startup-test.log"), *Path("logs").glob("*.log")]:
+              if path.exists():
+                  print(path)
+                  print(path.read_text(encoding="utf-8", errors="replace")[-8000:])
