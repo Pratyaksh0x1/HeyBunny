@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: ${SERVICE_NAME:bff}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${SERVICE_NAME:bff}
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+server:
+  port: ${PORT:8080}
+  address: ${BIND_ADDRESS:127.0.0.1}
+  error:
+    include-message: always
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+heybunni:
+  role: ${SERVICE_NAME:bff}
+  kafka-enabled: ${KAFKA_ENABLED:false}
+  internal-token: ${INTERNAL_SERVICE_TOKEN:local-development-only}
+  resilience-mode: ${RESILIENCE_MODE:adaptive}
+  chaos-enabled: ${CHAOS_ENABLED:false}
+  chaos-token: ${CHAOS_TOKEN:local-chaos}

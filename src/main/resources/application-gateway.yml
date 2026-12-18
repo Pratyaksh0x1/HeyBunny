@@ -1,0 +1,9 @@
+spring:
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          - id: heybunni-bff
+            uri: ${SERVICE_BFF_URL:http://127.0.0.1:8081}
+            predicates:
+              - Path=/api/**

@@ -1,0 +1,9 @@
+# Preserve byte offsets and integrity of documents and media on every platform.
+*.pdf binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.glb binary
+*.mp4 binary

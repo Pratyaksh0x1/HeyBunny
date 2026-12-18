@@ -1,0 +1,15 @@
+PASS Five successful warm-up calls leave circuit CLOSED
+PASS Local timeout lower bound is 1000 ms after warm-up
+PASS Capacity admission rejects overflow
+PASS Latency-only degradation triggers DEGRADED
+PASS DEGRADED admits at most half concurrent capacity
+PASS High error rate trips OPEN
+PASS OPEN rejects an outbound admission
+PASS Open wait transitions to HALF_OPEN
+PASS HALF_OPEN 20% random admission observed: 177/1000
+PASS Five successful probes enter RECOVERING
+PASS Four successful recovery stages restore CLOSED
+PASS EWMA timeout adjusts with sustained slow observations: 1000 -> 2588 ms
+PASS Degraded threshold is 70% of open threshold
+PASS Open threshold remains within implementation bounds
+SUMMARY {state=DEGRADED, requests=25, rejected=0, inFlight=0, p95=2200.0, p99=2200.0, errorRate=0.0, openThreshold=0.95, degradedThreshold=0.6649999999999999, timeoutMs=2588, anomalyScore=0.5, transitions=1, admissionPercent=50}

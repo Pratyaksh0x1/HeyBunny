@@ -1,0 +1,12 @@
+.env
+.env.*
+target/
+node_modules/
+dist/
+data/
+logs/
+__pycache__/
+*.py[cod]
+tmp/
+references/
+.github/modernize/
